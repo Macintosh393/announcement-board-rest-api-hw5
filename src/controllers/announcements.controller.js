@@ -90,8 +90,8 @@ export const createAnnouncement = async (req, res) => {
   };
 
   if (req.file) {
-    data.imageUrl = uploadImageToCloudinary(req.file.path);
-    req.log.info({ imageUrl: updateData.imageUrl }, "Image uploaded");
+    data.imageUrl = await uploadImageToCloudinary(req.file.path);
+    req.log.info({ imageUrl: data.imageUrl }, "Image uploaded");
   }
 
   const announcement = await prisma.announcement.create({

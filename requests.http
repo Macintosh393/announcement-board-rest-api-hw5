@@ -1,165 +1,192 @@
 @baseUrl = http://localhost:3000
+@username = testuser_hw5
+@email = testuser_hw5@example.com
+@password = Password123!
+@name = Test User HW5
 
-### 1. Register User 1 (Alice)
-# @name registerUser1
+### Register a user (Optionally fails if user already exists)
 POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
-  "username": "alice_test",
-  "email": "alice@example.com",
-  "password": "password123",
-  "name": "Alice Cooper"
+  "username": "{{username}}",
+  "email": "{{email}}",
+  "password": "{{password}}",
+  "name": "{{name}}"
 }
 
-### 2. Register User 2 (Bob - for authorization boundaries check)
-# @name registerUser2
-POST {{baseUrl}}/api/auth/register
-Content-Type: application/json
-
-{
-  "username": "bob_test",
-  "email": "bob@example.com",
-  "password": "password123",
-  "name": "Bob Marley"
-}
-
-### 3. Register Duplicate Username/Email (Should fail with 409 Conflict)
-POST {{baseUrl}}/api/auth/register
-Content-Type: application/json
-
-{
-  "username": "alice_test",
-  "email": "alice2@example.com",
-  "password": "password123",
-  "name": "Alice Duplicate"
-}
-
-### 4. Register Validation Error (Should fail with 400 Bad Request - password too short)
-POST {{baseUrl}}/api/auth/register
-Content-Type: application/json
-
-{
-  "username": "invalid_user",
-  "email": "invalid@example.com",
-  "password": "123",
-  "name": "Short Pass"
-}
-
-### 5. Login User 1 (Alice) to retrieve tokens
-# @name login
+### Login to get accessToken
+# @name loginRequest
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "username": "alice_test",
-  "password": "password123"
+  "username": "{{username}}",
+  "password": "{{password}}"
 }
 
-### 6. Login with Wrong Credentials (Should fail with 401 Unauthorized)
-POST {{baseUrl}}/api/auth/login
-Content-Type: application/json
+### Set Access Token from response (if using REST Client extension)
+@authToken = {{loginRequest.response.body.accessToken}}
 
-{
-  "username": "alice_test",
-  "password": "wrongpassword"
-}
+### Get announcements list
+GET {{baseUrl}}/announcements?page=1&sort=newest
 
-### Variables parsed from User 1 (Alice) login response
-@token = {{login.response.body.accessToken}}
-@refreshToken = {{login.response.body.refreshToken}}
-
-
-### 7. Get Current User Profile (Alice) (SUCCESS - Using Bearer Token)
-GET {{baseUrl}}/api/auth/me
-Authorization: Bearer {{token}}
-
-### 8. Refresh Token (SUCCESS - Using Refresh Token in Body)
-POST {{baseUrl}}/api/auth/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "{{refreshToken}}"
-}
-
-### 9. Get Current User Profile (UNAUTHORIZED - Without Authorization Header)
-GET {{baseUrl}}/api/auth/me
-
-### 10. Get Announcements List (Public route - no token required)
-GET {{baseUrl}}/announcements?page=1
-
-### 11. Create Announcement as User 1 (Alice) (SUCCESS - Using Bearer Token)
-# @name createAnnouncement
+### Create announcement without photo (optional check)
 POST {{baseUrl}}/announcements
+Authorization: Bearer {{authToken}}
 Content-Type: application/json
-Authorization: Bearer {{token}}
 
 {
-  "title": "Stunning Electric Guitar",
-  "description": "Mint condition Fender Stratocaster. Sounds amazing.",
-  "price": 1200,
-  "category": "sale",
-  "contactInfo": "alice@example.com"
+  "title": "Announcement without Image",
+  "description": "This is an announcement that has no image attached to it.",
+  "price": 150.00,
+  "category": "service",
+  "contactInfo": "+1234567890"
 }
 
-### Store the created announcement ID from Alice's response
-@announcementId = {{createAnnouncement.response.body.id}}
-
-### 12. Create Announcement (UNAUTHORIZED - Without Token)
+### Create announcement with image (multipart/form-data)
 POST {{baseUrl}}/announcements
+Authorization: Bearer {{authToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="title"
+
+Announcement with image
+--boundary
+Content-Disposition: form-data; name="description"
+
+This is an announcement that has a JPEG image uploaded.
+--boundary
+Content-Disposition: form-data; name="price"
+
+250.00
+--boundary
+Content-Disposition: form-data; name="category"
+
+sale
+--boundary
+Content-Disposition: form-data; name="contactInfo"
+
+seller@example.com
+--boundary
+Content-Disposition: form-data; name="image"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test.jpg
+--boundary--
+
+
+### CORS Test (Origin not allowed)
+# This request has a disallowed Origin header and should fail with 400 Bad Request
+POST {{baseUrl}}/api/auth/login
+Origin: http://unauthorized-domain.com
 Content-Type: application/json
 
 {
-  "title": "Unauthorized Item",
-  "description": "This should not be allowed without a token.",
-  "price": 500,
-  "category": "sale",
-  "contactInfo": "intruder@example.com"
+  "username": "{{username}}",
+  "password": "{{password}}"
 }
 
-### 13. Login User 2 (Bob) to get Bob's token
-# @name loginBob
+
+### Rate Limiting Test (Send more than 10 requests to auth endpoint)
+# We make 11 rapid requests to the login endpoint to trigger 429 Too Many Requests.
+
+### Request 1
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "username": "bob_test",
-  "password": "password123"
+  "username": "{{username}}",
+  "password": "{{password}}"
 }
 
-### Assign Bob's token
-@bobToken = {{loginBob.response.body.accessToken}}
-
-### 14. Update Alice's Announcement using Bob's Token (FORBIDDEN - Should fail with 403)
-PATCH {{baseUrl}}/announcements/{{announcementId}}
-Content-Type: application/json
-Authorization: Bearer {{bobToken}}
-
-{
-  "title": "Hacked Electric Guitar"
-}
-
-### 15. Delete Alice's Announcement using Bob's Token (FORBIDDEN - Should fail with 403)
-DELETE {{baseUrl}}/announcements/{{announcementId}}
-Authorization: Bearer {{bobToken}}
-
-### 16. Update Alice's Announcement using Alice's Token (SUCCESS - Should succeed with 200)
-PATCH {{baseUrl}}/announcements/{{announcementId}}
-Content-Type: application/json
-Authorization: Bearer {{token}}
-
-{
-  "price": 1150
-}
-
-### 17. Delete Alice's Announcement using Alice's Token (SUCCESS - Should succeed with 204)
-DELETE {{baseUrl}}/announcements/{{announcementId}}
-Authorization: Bearer {{token}}
-
-### 18. Logout User 1 (Alice) (SUCCESS - Invalidates refresh token)
-POST {{baseUrl}}/api/auth/logout
+### Request 2
+POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "refreshToken": "{{refreshToken}}"
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 3
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 4
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 5
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 6
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 7
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 8
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 9
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 10
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+### Request 11 (This should return 429 Too Many Requests)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
 }

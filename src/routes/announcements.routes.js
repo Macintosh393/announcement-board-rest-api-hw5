@@ -112,7 +112,7 @@ router.get(
  *     requestBody:
  *       required: true
  *       content:
- *         application/json:
+ *         multipart/form-data:
  *           schema:
  *             type: object
  *             required:
@@ -144,6 +144,10 @@ router.get(
  *                 type: string
  *                 minLength: 5
  *                 description: Contact information (phone or email)
+ *               image:
+ *                 type: string
+ *                 format: binary
+ *                 description: Optional announcement photo to upload
  *     responses:
  *       201:
  *         description: Successfully created announcement
@@ -183,7 +187,7 @@ router.post(
  *     requestBody:
  *       required: true
  *       content:
- *         application/json:
+ *         multipart/form-data:
  *           schema:
  *             type: object
  *             properties:
@@ -209,6 +213,10 @@ router.post(
  *                 type: string
  *                 minLength: 5
  *                 description: Contact information (phone or email)
+ *               image:
+ *                 type: string
+ *                 format: binary
+ *                 description: Optional announcement photo to upload
  *     responses:
  *       200:
  *         description: Successfully updated announcement

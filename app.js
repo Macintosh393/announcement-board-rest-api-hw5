@@ -11,6 +11,7 @@ import swaggerUi from "swagger-ui-express";
 import swaggerJsdoc from "swagger-jsdoc";
 import cookieParser from "cookie-parser";
 import { errors as celebrateErrors } from "celebrate";
+import createHttpError from "http-errors";
 
 import announcementsRouter from "./src/routes/announcements.routes.js";
 import authRouter from "./src/routes/auth.routes.js";
@@ -21,11 +22,21 @@ const app = express();
 app.use(pinoHttp({ logger }));
 
 // CORS configuration
-const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(",") || [];
+const allowedOrigins =
+  process.env.ALLOWED_ORIGINS?.split(",").map((origin) =>
+    origin.trim().replace(/[<>]/g, ""),
+  ) || [];
 
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, or same-origin requests)
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(createHttpError(400, "CORS: Origin not allowed"));
+      }
+    },
     credentials: true,
   }),
 );

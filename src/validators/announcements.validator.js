@@ -21,6 +21,7 @@ export const createAnnouncementValidator = celebrate({
     price: Joi.number().positive().required(),
     category: Joi.string().valid("sale", "service", "job", "other").required(),
     contactInfo: Joi.string().min(5).required(),
+    image: Joi.any().optional(),
   }),
 });
 
@@ -34,6 +35,7 @@ export const updateAnnouncementValidator = celebrate({
     price: Joi.number().positive().optional(),
     category: Joi.string().valid("sale", "service", "job", "other").optional(),
     contactInfo: Joi.string().min(5).optional(),
+    image: Joi.any().optional(),
   }).min(1),
 });
 

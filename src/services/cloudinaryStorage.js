@@ -8,11 +8,10 @@ export const uploadImageToCloudinary = async (imagePath) => {
     const result = await cloudinary.uploader.upload(imagePath, {
       folder: "announcement-board",
     });
+    return result.secure_url;
   } catch (error) {
     throw createHttpError(500, "Failed to upload image");
   } finally {
     await fs.unlink(imagePath).catch(() => {});
   }
-
-  return result?.secure_url || null;
 };
