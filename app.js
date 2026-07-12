@@ -1,4 +1,9 @@
 import express from "express";
+
+import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+
 import swaggerUi from "swagger-ui-express";
 import swaggerJsdoc from "swagger-jsdoc";
 import cookieParser from "cookie-parser";
@@ -9,6 +14,23 @@ import authRouter from "./src/routes/auth.routes.js";
 import { error } from "node:console";
 
 const app = express();
+
+// CORS configuration
+const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(",") || [];
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
+
+// Helmet configuration
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+  }),
+);
 
 // Swagger configuration
 const swaggerOptions = {
@@ -39,6 +61,17 @@ const swaggerOptions = {
 
 const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
+// Rate limiter configuration
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: "Too many requests, please try again later",
+  },
+});
+
 app.use(cookieParser());
 
 app.use(express.json());
@@ -47,7 +80,7 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use("/announcements", announcementsRouter);
 
-app.use("/api/auth", authRouter);
+app.use("/api/auth", authLimiter, authRouter);
 
 // 404 Not Found handler - must be after all routes
 app.use((req, res) => {
