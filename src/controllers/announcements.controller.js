@@ -100,7 +100,7 @@ export const createAnnouncement = async (req, res) => {
   });
 
   req.log.info(
-    { userId: Number(req.user.sub) },
+    { userId: Number(req.user.sub), announcementId: announcement.id },
     "Created announcement successfully",
   );
   res.status(201).json(announcement);

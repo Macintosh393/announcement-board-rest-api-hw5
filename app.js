@@ -4,8 +4,8 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 
-import pino from "pino";
-import PinoHttp, { pinoHttp } from "pino-http";
+import { pinoHttp } from "pino-http";
+import logger from "./src/logger.js";
 
 import swaggerUi from "swagger-ui-express";
 import swaggerJsdoc from "swagger-jsdoc";
@@ -15,18 +15,6 @@ import { errors as celebrateErrors } from "celebrate";
 import announcementsRouter from "./src/routes/announcements.routes.js";
 import authRouter from "./src/routes/auth.routes.js";
 import { error } from "node:console";
-
-// Pino configuration
-const isDev = process.env.NODE_ENV !== "production";
-
-const logger = pino({
-  level: isDev ? "debug" : "info",
-  ...(isDev && {
-    transport: {
-      target: "pino-pretty",
-    },
-  }),
-});
 
 const app = express();
 
