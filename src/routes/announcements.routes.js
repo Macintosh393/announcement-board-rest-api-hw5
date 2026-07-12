@@ -104,6 +104,8 @@ router.get(
  *     summary: Create a new announcement
  *     description: Create a new announcement with the provided details
  *     tags: [Announcements]
+ *     security:
+ *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -148,6 +150,8 @@ router.get(
  *               type: object
  *       400:
  *         description: Validation error in request body
+ *       401:
+ *         description: Authentication required or invalid/expired token
  */
 router.post(
   "/",
@@ -163,6 +167,8 @@ router.post(
  *     summary: Update an announcement
  *     description: Update an existing announcement by its ID with the provided details
  *     tags: [Announcements]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -208,6 +214,10 @@ router.post(
  *               type: object
  *       400:
  *         description: Validation error in request body or parameters
+ *       401:
+ *         description: Authentication required or invalid/expired token
+ *       403:
+ *         description: Forbidden - You can only edit your own announcements
  *       404:
  *         description: Announcement not found
  */
@@ -225,6 +235,8 @@ router.patch(
  *     summary: Delete an announcement
  *     description: Delete an announcement by its ID
  *     tags: [Announcements]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -237,6 +249,10 @@ router.patch(
  *         description: Successfully deleted announcement
  *       400:
  *         description: Validation error - invalid ID format
+ *       401:
+ *         description: Authentication required or invalid/expired token
+ *       403:
+ *         description: Forbidden - You can only delete your own announcements
  *       404:
  *         description: Announcement not found
  */

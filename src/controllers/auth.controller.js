@@ -1,7 +1,7 @@
 import bcrypt from "bcrypt";
 import createHttpError from "http-errors";
-import prisma from "../../prisma/client";
-import { createTokens, setRefreshTokenCookie } from "../services/auth";
+import prisma from "../../prisma/client.js";
+import { createTokens, setRefreshTokenCookie } from "../services/auth.js";
 import { access } from "node:fs";
 
 export const register = async (req, res) => {

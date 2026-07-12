@@ -24,6 +24,15 @@ const swaggerOptions = {
         url: "http://localhost:3000",
       },
     ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+        },
+      },
+    },
   },
   apis: ["./src/routes/*.js"],
 };
@@ -36,8 +45,6 @@ app.use(express.json());
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
-app.use(celebrateErrors());
-
 app.use("/announcements", announcementsRouter);
 
 app.use("/api/auth", authRouter);
@@ -46,6 +53,9 @@ app.use("/api/auth", authRouter);
 app.use((req, res) => {
   res.status(404).json({ error: "Not found" });
 });
+
+// Celebrate validation errors handler
+app.use(celebrateErrors());
 
 // Error handling middleware
 app.use((err, req, res, next) => {
