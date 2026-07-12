@@ -1,69 +1,123 @@
 # Announcement Board REST API
 
-A Node.js REST API for managing announcements with user authentication, role-based resource access (only owners can modify/delete announcements), token rotation, and interactive Swagger documentation.
+A highly secure, robust, and feature-rich Node.js REST API for managing announcements. It includes JWT-based user authentication (with token rotation), role-based resource access, security headers, rate limiting, logging, image upload integration, and interactive Swagger documentation.
+
+---
+
+## What is Done & Technologies Used
+
+1. **HTTP Security Headers (Helmet)**:
+   - Helmet is integrated globally in `app.js` to secure all API responses with standard HTTP security headers (X-Frame-Options, Content-Security-Policy, etc.).
+
+2. **Cross-Origin Resource Sharing (CORS)**:
+   - CORS is configured to only permit requests from domains specified in `ALLOWED_ORIGINS` (comma-separated list).
+   - Standard CORS middleware was enhanced with a custom origin validator that rejects requests from disallowed domains with a `400 Bad Request` server error.
+
+3. **Rate Limiting**:
+   - `express-rate-limit` is applied strictly to auth routes (`/api/auth/*`).
+   - Limit: **Maximum of 10 requests per IP within 15 minutes**.
+   - Triggers a `429 Too Many Requests` status code with a JSON error message when exceeded.
+
+4. **Structured Logging (Pino)**:
+   - Standalone logger module initialized in `src/logger.js`.
+   - `pino-http` middleware is used to log details of every incoming HTTP request and response.
+   - Structured JSON logs track critical events (e.g. registration, login, announcement creation, image uploads) inside controller actions.
+
+5. **Image Uploads (Multer + Cloudinary)**:
+   - File uploads are handled using **Multer**, which temporarily saves file uploads to a local `uploads/` directory.
+   - Uploaded files are sent to **Cloudinary** using its SDK.
+   - The temporary file is deleted (`fs.unlink`) immediately after uploading to Cloudinary, ensuring local disk storage is kept clean.
+   - The SQLite database stores the resulting Cloudinary HTTPS URL in the optional `imageUrl` field.
+   - Users can create announcements without uploading a photo.
+
+6. **Interactive Swagger Documentation**:
+   - Swagger JSDoc generates documentation based on JSDoc route comments.
+   - Endpoint descriptions include `multipart/form-data` schemas to allow testing file uploads directly from the Swagger UI at `/api-docs`.
+
+7. **HTTP Requests Demo File**:
+   - `requests.http` contains testing cases to perform registration, log in, view announcements, upload images, test CORS boundaries, and send 11 consecutive requests to demonstrate rate limiting.
+
+---
+
+## Project Structure
+
+```
+├── app.js               # Application entrypoint & Swagger setup
+├── dev.db               # SQLite database file
+├── package.json         # Dependencies & scripts configuration
+├── requests.http        # HTTP test requests demonstrating all endpoints
+├── test.jpg             # Placeholder 1x1 image used for file upload testing
+├── uploads/             # Temp directory for Multer file uploads
+├── prisma/
+│   ├── schema.prisma    # Prisma schemas (User, Announcement, RefreshToken models)
+│   ├── client.js        # Prisma client initialization
+│   └── migrations/      # DB migration scripts
+└── src/
+    ├── config/          # Configurations (Cloudinary setup)
+    ├── constants/       # Global constants (timeouts, token lifetime config)
+    ├── controllers/     # Route handlers (auth & announcements controllers)
+    ├── logger.js        # Standalone Pino logger configuration
+    ├── middleware/      # Express middlewares (including JWT authentication)
+    ├── routes/          # API route definitions
+    ├── services/        # Auxiliary logic (tokens creation, Cloudinary storage handler)
+    └── validators/      # Joi/Celebrate validation schemas
+```
+
+---
 
 ## Getting Started
 
 ### Prerequisites
 
 - Node.js (v18 or higher)
-- npm or yarn
+- Cloudinary account credentials (cloud name, API key, API secret)
 
-### Installation
+### Installation & Configuration
 
-1. Clone the repository:
+1. **Clone the repository**:
+   ```bash
+   git clone <repository-url>
+   cd announcement-board-rest-api
+   ```
 
-```bash
-git clone <repository-url>
-cd announcement-board-rest-api-hw4
-```
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
 
-2. Install dependencies:
-
-```bash
-npm install
-```
-
-3. Set up environment variables:
+3. **Set up environment variables**:
    Create a `.env` file in the root directory:
+   ```env
+   PORT=3000
+   DATABASE_URL="file:./dev.db"
+   JWT_SECRET="your_jwt_secret_key_at_least_256_bits"
+   JWT_REFRESH_SECRET="your_refresh_secret_key_here"
 
-```env
-PORT=3000
-DATABASE_URL="file:./dev.db"
-JWT_SECRET="your_jwt_secret_key_here"
-```
+   # Cloudinary integration keys
+   CLOUDINARY_CLOUD_NAME="your_cloudinary_cloud_name"
+   CLOUDINARY_API_KEY="your_cloudinary_api_key"
+   CLOUDINARY_API_SECRET="your_cloudinary_api_secret"
 
-4. Run database migrations:
+   # Allowed origins for CORS (comma separated list)
+   ALLOWED_ORIGINS="http://localhost:5173,http://localhost:3000"
+   ```
 
-```bash
-npm run prisma:migrate
-```
+4. **Run database migrations**:
+   ```bash
+   npm run prisma:migrate
+   ```
 
-5. Generate Prisma client:
+5. **Generate Prisma client**:
+   ```bash
+   npm run prisma:generate
+   ```
 
-```bash
-npm run prisma:generate
-```
-
-6. Start the server in development mode:
-
-```bash
-npm run dev
-```
+6. **Start the server in development mode**:
+   ```bash
+   npm run dev
+   ```
 
 The API docs will be available at: `http://localhost:3000/api-docs`
-
----
-
-## API Documentation
-
-All endpoints are documented with Swagger/OpenAPI specifications. View the interactive API docs at `/api-docs` when the server is running. You can also test requests directly from Swagger UI using the **Authorize** button (Bearer token).
-
-### Base URL
-
-```
-http://localhost:3000
-```
 
 ---
 
@@ -73,49 +127,49 @@ http://localhost:3000
 
 #### Register User
 * **POST** `/api/auth/register`
-* **Request Body:**
-```json
-{
-  "username": "alice_test",
-  "email": "alice@example.com",
-  "password": "password123",
-  "name": "Alice Cooper"
-}
-```
+* **Request Body (JSON):**
+  ```json
+  {
+    "username": "alice_test",
+    "email": "alice@example.com",
+    "password": "password123",
+    "name": "Alice Cooper"
+  }
+  ```
 * **Response:** `201 Created`
   Returns `accessToken`, `refreshToken`, and user object. Also sets `refreshToken` HTTP-only cookie.
 
 #### Login User
 * **POST** `/api/auth/login`
-* **Request Body:**
-```json
-{
-  "username": "alice_test",
-  "password": "password123"
-}
-```
+* **Request Body (JSON):**
+  ```json
+  {
+    "username": "alice_test",
+    "password": "password123"
+  }
+  ```
 * **Response:** `201 Created`
   Returns `accessToken`, `refreshToken`, and user object. Also sets `refreshToken` HTTP-only cookie.
 
 #### Refresh Access Token
 * **POST** `/api/auth/refresh`
-* **Request Body (Optional):**
-```json
-{
-  "refreshToken": "optional_if_refresh_token_cookie_is_present"
-}
-```
+* **Request Body (JSON, Optional if HTTP-only Cookie is sent):**
+  ```json
+  {
+    "refreshToken": "your_refresh_token"
+  }
+  ```
 * **Response:** `200 OK`
-  Returns new `accessToken` and `refreshToken` pair.
+  Returns a new `accessToken` and `refreshToken` pair.
 
 #### Logout User
 * **POST** `/api/auth/logout`
-* **Request Body (Optional):**
-```json
-{
-  "refreshToken": "optional_if_refresh_token_cookie_is_present"
-}
-```
+* **Request Body (Optional if Cookie is sent):**
+  ```json
+  {
+    "refreshToken": "your_refresh_token"
+  }
+  ```
 * **Response:** `204 No Content`
   Clears the HTTP-only cookie and deletes the token from database.
 
@@ -123,7 +177,7 @@ http://localhost:3000
 * **GET** `/api/auth/me`
 * **Headers:** `Authorization: Bearer <access_token>`
 * **Response:** `200 OK`
-  Returns authenticated user's ID, username, display name, and registration timestamp.
+  Returns authenticated user's profile.
 
 ---
 
@@ -135,33 +189,7 @@ http://localhost:3000
   - `search` (string, optional) - Filter by title.
   - `sort` (string, optional) - Sort order: `newest` (default) or `oldest`.
   - `page` (integer, optional) - Pagination page (default: 1).
-* **Response:** `200 OK`
-```json
-{
-  "data": [
-    {
-      "id": 1,
-      "title": "Used iPhone 13",
-      "description": "Excellent condition, minimal usage",
-      "price": 750,
-      "category": "sale",
-      "contactInfo": "john@example.com",
-      "createdAt": "2026-06-16T10:30:00Z",
-      "user": {
-        "id": 1,
-        "username": "alice_test",
-        "name": "Alice Cooper"
-      }
-    }
-  ],
-  "pagination": {
-    "total": 1,
-    "page": 1,
-    "totalPages": 1,
-    "perPage": 10
-  }
-}
-```
+* **Response:** `200 OK` (includes array of announcements and pagination statistics)
 
 #### Get Announcement by ID (Public)
 * **GET** `/announcements/:id`
@@ -170,28 +198,20 @@ http://localhost:3000
 #### Create Announcement (Protected)
 * **POST** `/announcements`
 * **Headers:** `Authorization: Bearer <access_token>`
-* **Request Body:**
-```json
-{
-  "title": "Used iPhone 13",
-  "description": "Excellent condition, minimal usage",
-  "price": 750,
-  "category": "sale",
-  "contactInfo": "john@example.com"
-}
-```
+* **Request Body (multipart/form-data):**
+  - `title` (string, minLength: 5, required)
+  - `description` (string, minLength: 10, required)
+  - `price` (number, positive, required)
+  - `category` (string, valid: `sale`, `service`, `job`, `other`, required)
+  - `contactInfo` (string, minLength: 5, required)
+  - `image` (file upload, binary, optional)
 * **Response:** `201 Created`
 
 #### Update Announcement (Protected - Owner Only)
 * **PATCH** `/announcements/:id`
 * **Headers:** `Authorization: Bearer <access_token>`
-* **Request Body:** (Any fields are optional)
-```json
-{
-  "title": "Updated Title",
-  "price": 699
-}
-```
+* **Request Body (multipart/form-data):**
+  Any field is optional (same fields as creation, plus optional `image` file replacement).
 * **Response:** `200 OK`
 
 #### Delete Announcement (Protected - Owner Only)
@@ -201,61 +221,21 @@ http://localhost:3000
 
 ---
 
-## Categories
-
-Valid announcement categories:
-- `sale` - For selling items
-- `service` - For services offered
-- `job` - For job postings
-- `other` - Other announcements
-
----
-
 ## Error Handling
 
-The API returns standard HTTP status codes:
-- `200` - Success
-- `201` - Created
-- `204` - No Content
-- `400` - Bad Request (e.g. input validation fail)
-- `401` - Unauthorized (Missing, expired, or invalid token)
-- `403` - Forbidden (Attempting to edit or delete someone else's announcement)
-- `404` - Not Found
-- `409` - Conflict (e.g. registering username/email already taken)
-- `500` - Server Error
+Standard HTTP status codes are returned:
+- `200` / `201` / `204` - Success codes.
+- `400` - Bad Request (e.g. input validation fails, disallowed CORS origin).
+- `401` - Unauthorized (Missing, expired, or invalid tokens/credentials).
+- `403` - Forbidden (Attempting to edit or delete someone else's announcement).
+- `404` - Not Found.
+- `409` - Conflict (e.g. username/email already exists).
+- `429` - Too Many Requests (Rate limiter exceeded).
+- `500` - Internal Server Error.
 
-Error response body structure:
+All error responses return structured JSON:
 ```json
 {
-  "error": "Reason for error"
+  "error": "Error message explanation"
 }
-```
-
----
-
-## Technology Stack
-
-- **Framework:** Express.js
-- **Database:** Prisma ORM (with SQLite)
-- **Validation:** Celebrate (Joi)
-- **Documentation:** Swagger UI & Swagger JSDoc
-
----
-
-## Project Structure
-
-```
-├── app.js               # Application entrypoint & Swagger setup
-├── requests.http        # HTTP test requests demonstrating all endpoints
-├── prisma/
-│   ├── schema.prisma    # Prisma schemas (User, Announcement, RefreshToken)
-│   ├── client.js        # Prisma client initialization
-│   └── migrations/      # DB migration scripts
-└── src/
-    ├── constants/       # Global constants (timeouts, token lifetime config)
-    ├── controllers/     # Route handlers (auth & announcements controllers)
-    ├── middleware/      # Express middlewares (including JWT authentication)
-    ├── routes/          # API route definitions
-    ├── services/        # Auxiliary logic (tokens creation, cookies setting)
-    └── validators/      # Celebrate validation schemas
 ```
