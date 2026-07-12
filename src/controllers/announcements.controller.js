@@ -1,5 +1,6 @@
 import createHttpError from "http-errors";
 import prisma from "../../prisma/client.js";
+import { uploadImageToCloudinary } from "../services/cloudinaryStorage.js";
 
 export const getAllAnnouncements = async (req, res) => {
   const { search, sort = "newest", page = 1 } = req.query;
@@ -79,15 +80,22 @@ export const createAnnouncement = async (req, res) => {
 
   req.log.info({ userId: Number(req.user.sub) }, "Creating announcement");
 
+  const data = {
+    title,
+    description,
+    price,
+    category,
+    contactInfo,
+    userId: Number(req.user.sub),
+  };
+
+  if (req.file) {
+    data.imageUrl = uploadImageToCloudinary(req.file.path);
+    req.log.info({ imageUrl: updateData.imageUrl }, "Image uploaded");
+  }
+
   const announcement = await prisma.announcement.create({
-    data: {
-      title,
-      description,
-      price,
-      category,
-      contactInfo,
-      userId: Number(req.user.sub),
-    },
+    data,
     include: {
       user: {
         select: {
@@ -130,6 +138,11 @@ export const updateAnnouncement = async (req, res) => {
     category,
     contactInfo,
   };
+
+  if (req.file) {
+    updateData.imageUrl = await uploadImageToCloudinary(req.file.path);
+    req.log.info({ imageUrl: updateData.imageUrl }, "Image uploaded");
+  }
 
   const updated = await prisma.announcement.update({
     where: { id: parseInt(id) },

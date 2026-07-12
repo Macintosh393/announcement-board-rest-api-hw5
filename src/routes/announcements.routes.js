@@ -2,6 +2,9 @@ import express from "express";
 import authenticate from "../middleware/auth.middleware.js";
 import * as announcementsController from "../controllers/announcements.controller.js";
 import * as announcementsValidator from "../validators/announcements.validator.js";
+import multer from "multer";
+
+const upload = multer({ dest: "uploads/" });
 
 const router = express.Router();
 
@@ -156,6 +159,7 @@ router.get(
 router.post(
   "/",
   authenticate,
+  upload.single("image"),
   announcementsValidator.createAnnouncementValidator,
   announcementsController.createAnnouncement,
 );
@@ -224,6 +228,7 @@ router.post(
 router.patch(
   "/:id",
   authenticate,
+  upload.single("image"),
   announcementsValidator.updateAnnouncementValidator,
   announcementsController.updateAnnouncement,
 );
