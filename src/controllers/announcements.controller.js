@@ -77,6 +77,8 @@ export const getAnnouncementById = async (req, res) => {
 export const createAnnouncement = async (req, res) => {
   const { title, description, price, category, contactInfo } = req.body;
 
+  req.log.info({ userId: Number(req.user.sub) }, "Creating announcement");
+
   const announcement = await prisma.announcement.create({
     data: {
       title,
@@ -97,6 +99,10 @@ export const createAnnouncement = async (req, res) => {
     },
   });
 
+  req.log.info(
+    { userId: Number(req.user.sub) },
+    "Created announcement successfully",
+  );
   res.status(201).json(announcement);
 };
 

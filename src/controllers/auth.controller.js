@@ -7,6 +7,8 @@ import { access } from "node:fs";
 export const register = async (req, res) => {
   const { username, email, password, name } = req.body;
 
+  req.log.info({ username, email }, "Register attempt");
+
   const existingUser = await prisma.user.findFirst({
     where: {
       OR: [{ username }, { email }],
@@ -14,6 +16,7 @@ export const register = async (req, res) => {
   });
 
   if (existingUser) {
+    req.log.info({ username, email }, "Register failed");
     throw createHttpError(409, "Username or email already taken");
   }
 
@@ -31,6 +34,7 @@ export const register = async (req, res) => {
   const tokens = await createTokens(user.id);
   setRefreshTokenCookie(res, tokens.refreshToken);
 
+  req.log.info({ username, email }, "Register successful");
   res.status(201).json({
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
@@ -46,23 +50,28 @@ export const register = async (req, res) => {
 export const login = async (req, res) => {
   const { username, password } = req.body;
 
+  req.log.info({ username }, "Login attempt");
+
   const user = await prisma.user.findUnique({
     where: { username },
   });
 
   if (!user) {
+    req.log.warn({ username }, "Login failed: unknown username");
     throw createHttpError(401, "Invalid credentials");
   }
 
   const isPasswordValid = await bcrypt.compare(password, user.password);
 
   if (!isPasswordValid) {
+    req.log.warn({ username }, "Login failed: wrong password");
     throw createHttpError(401, "Invalid credentials");
   }
 
   const tokens = await createTokens(user.id);
   setRefreshTokenCookie(res, tokens.refreshToken);
 
+  req.log.info({ username }, "Login successful");
   res.status(201).json({
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
