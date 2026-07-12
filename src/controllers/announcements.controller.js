@@ -1,3 +1,4 @@
+import createHttpError from "http-errors";
 import prisma from "../../prisma/client.js";
 
 export const getAllAnnouncements = async (req, res) => {
@@ -26,6 +27,15 @@ export const getAllAnnouncements = async (req, res) => {
       skip,
       take: perPage,
       orderBy,
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            name: true,
+          },
+        },
+      },
     }),
     prisma.announcement.count({ where }),
   ]);
@@ -46,12 +56,19 @@ export const getAnnouncementById = async (req, res) => {
 
   const announcement = await prisma.announcement.findUnique({
     where: { id: parseInt(id) },
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          name: true,
+        },
+      },
+    },
   });
 
   if (!announcement) {
-    return res
-      .status(404)
-      .json({ error: "Announcement with provided id not found" });
+    throw createHttpError(404, "Announcement with provided id not found");
   }
 
   res.status(200).json(announcement);
@@ -67,6 +84,16 @@ export const createAnnouncement = async (req, res) => {
       price,
       category,
       contactInfo,
+      userId: Number(req.user.sub),
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          name: true,
+        },
+      },
     },
   });
 
@@ -75,6 +102,19 @@ export const createAnnouncement = async (req, res) => {
 
 export const updateAnnouncement = async (req, res) => {
   const { id } = req.params;
+
+  const announcement = await prisma.announcement.findUnique({
+    where: { id: parseInt(id) },
+  });
+
+  if (!announcement) {
+    throw createHttpError(404, "Announcement not found");
+  }
+
+  if (announcement.userId !== Number(req.user.sub)) {
+    throw createHttpError(403, "You can only edit your own announcements");
+  }
+
   const { title, description, price, category, contactInfo } = req.body;
 
   const updateData = {
@@ -85,16 +125,37 @@ export const updateAnnouncement = async (req, res) => {
     contactInfo,
   };
 
-  const announcement = await prisma.announcement.update({
+  const updated = await prisma.announcement.update({
     where: { id: parseInt(id) },
     data: updateData,
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          name: true,
+        },
+      },
+    },
   });
 
-  res.status(200).json(announcement);
+  res.status(200).json(updated);
 };
 
 export const deleteAnnouncement = async (req, res) => {
   const { id } = req.params;
+
+  const announcement = await prisma.announcement.findUnique({
+    where: { id: parseInt(id) },
+  });
+
+  if (!announcement) {
+    throw createHttpError(404, "Announcement not found");
+  }
+
+  if (announcement.userId !== Number(req.user.sub)) {
+    throw createHttpError(403, "You can only delete your own announcements");
+  }
 
   await prisma.announcement.delete({
     where: { id: parseInt(id) },

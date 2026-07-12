@@ -1,9 +1,12 @@
 import express from "express";
 import swaggerUi from "swagger-ui-express";
 import swaggerJsdoc from "swagger-jsdoc";
+import cookieParser from "cookie-parser";
 import { errors as celebrateErrors } from "celebrate";
 
 import announcementsRouter from "./src/routes/announcements.routes.js";
+import authRouter from "./src/routes/auth.routes.js";
+import { error } from "node:console";
 
 const app = express();
 
@@ -27,6 +30,8 @@ const swaggerOptions = {
 
 const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
+app.use(cookieParser());
+
 app.use(express.json());
 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
@@ -34,6 +39,8 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use(celebrateErrors());
 
 app.use("/announcements", announcementsRouter);
+
+app.use("/api/auth", authRouter);
 
 // 404 Not Found handler - must be after all routes
 app.use((req, res) => {
@@ -58,6 +65,11 @@ app.use((err, req, res, next) => {
         },
       },
     });
+  }
+
+  // http-errors
+  if (err.status && err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: err.message });
   }
 
   if (err.code === "P2025") {

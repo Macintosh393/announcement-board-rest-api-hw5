@@ -1,4 +1,5 @@
 import express from "express";
+import authenticate from "../middleware/auth.middleware.js";
 import * as announcementsController from "../controllers/announcements.controller.js";
 import * as announcementsValidator from "../validators/announcements.validator.js";
 
@@ -150,6 +151,7 @@ router.get(
  */
 router.post(
   "/",
+  authenticate,
   announcementsValidator.createAnnouncementValidator,
   announcementsController.createAnnouncement,
 );
@@ -211,6 +213,7 @@ router.post(
  */
 router.patch(
   "/:id",
+  authenticate,
   announcementsValidator.updateAnnouncementValidator,
   announcementsController.updateAnnouncement,
 );
@@ -239,6 +242,7 @@ router.patch(
  */
 router.delete(
   "/:id",
+  authenticate,
   announcementsValidator.deleteAnnouncementValidator,
   announcementsController.deleteAnnouncement,
 );
